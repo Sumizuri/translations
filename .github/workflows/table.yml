@@ -1,21 +1,23 @@
 name: Table
 
 # Shows the changed lines of a pull request next to the English, in a comment that follows later changes.
-# It has the right to comment also on pull requests of strangers, so it only runs the scripts of main and reads theirs as text.
+# It starts after the check, whatever that found, as the check of a stranger's pull request may not comment.
+# So it only runs the scripts of main, and reads what the stranger changed as text.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    paths: ["languages/**"]
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: table-${{ github.event.pull_request.number }}
+  group: table-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
   table:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

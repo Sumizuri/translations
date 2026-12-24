@@ -23,7 +23,7 @@ async function take(issue) {
   const branch = `lines/${sent.language}-${issue.user.id}`;
   const mine = (await github.openPulls()).find((pull) => pull.head.ref === branch);
   const { next, changed } = layOver(await github.readLanguage(sent.language), sent, english);
-  if (changed.length === 0) throw new Refused("every line is part of the language already");
+  if (changed.length === 0) throw new Refused("there is nothing new in them");
   const name = sent.name.replace(/[^\p{L}\p{M}\p{N} ()'-]/gu, "");
   const title = `Text: ${name} (${sent.language}), ${changed.length} ${changed.length === 1 ? "line" : "lines"}`;
   const issues = new Set([...(mine?.body ?? "").matchAll(/Closes #(\d+)/g)].map((found) => Number(found[1])).concat(issue.number));

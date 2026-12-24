@@ -20,7 +20,11 @@ async function read(code, ref) {
 }
 
 (async () => {
-  const { pull_request: pull } = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  const { workflow_run: run } = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  // The run does not say its pull request when that comes from a copy of the repo, so it is found by its newest commit.
+  const pull = (await github.openPulls()).find((one) => one.head.sha === run.head_sha);
+  // One made from an issue shows its lines in its own text already.
+  if (!pull || (pull.user?.login === "github-actions[bot]" && pull.head.ref.startsWith("lines/"))) return;
   // Compared with where the branch began, so lines that main got since then do not look like changes.
   const { base, files } = await github.changesOf(pull.base.sha, pull.head.sha);
   const codes = new Set(files.map((file) => /^languages\/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$/.exec(file)?.[1]).filter(Boolean));

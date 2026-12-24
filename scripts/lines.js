@@ -37,6 +37,8 @@ function readSent(text) {
     name: oneLine(sent.name, 40) || sent.language,
     words: sent.words,
     from: sent.from && typeof sent.from === "object" ? sent.from : {},
+    // A file of missing lines has them in English until somebody writes over them.
+    unwritten: sent.unwritten === true,
   };
 }
 
@@ -55,6 +57,7 @@ function layOver(now, sent, english) {
   const changed = [];
   for (const [key, given] of Object.entries(sent.words)) {
     if (!Object.hasOwn(english, key)) continue;
+    if (sent.unwritten && JSON.stringify(given) === JSON.stringify(english[key])) continue;
     const wrong = faultOf(english[key], given);
     if (wrong) throw new Refused(`the line ${plain(key)} ${wrong}`);
     const line = inOrder(given);
