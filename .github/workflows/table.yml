@@ -1,0 +1,31 @@
+name: Table
+
+# Shows the changed lines of a pull request next to the English, in a comment that follows later changes.
+# It has the right to comment also on pull requests of strangers, so it only runs the scripts of main and reads theirs as text.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ["languages/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: table-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - run: node scripts/show.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

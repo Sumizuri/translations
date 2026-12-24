@@ -23,4 +23,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: node scripts/check.js
+      # Compared with main, so a line that goes missing is noticed.
+      - run: git fetch --depth=1 origin main
+      - run: node scripts/check.js FETCH_HEAD

@@ -42,7 +42,7 @@ function readSent(text) {
 
 // A counted line with its forms always in the same order.
 const inOrder = (line) =>
-  typeof line === "string" ? line : Object.fromEntries(Forms.filter((form) => form in line).map((form) => [form, line[form]]));
+  typeof line !== "object" || line === null ? line : Object.fromEntries(Forms.filter((form) => form in line).map((form) => [form, line[form]]));
 
 // Lays the lines over the language. Lines the app no longer has are left out, and a wrong one stops the whole.
 function layOver(now, sent, english) {
@@ -68,26 +68,63 @@ function layOver(now, sent, english) {
   return { next, changed };
 }
 
+// The lines that differ between two versions of a language. A line that is new has nothing before, a removed one nothing after.
+function compare(before, after) {
+  const at = (words, key) => (Object.hasOwn(words, key) ? words[key] : null);
+  const same = (one, other) => JSON.stringify(one && inOrder(one)) === JSON.stringify(other && inOrder(other));
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()
+    .map((key) => ({ key, before: at(before, key), after: at(after, key) }))
+    .filter((line) => !same(line.before, line.after));
+}
+
 const short = (line) => {
-  if (line === null) return "";
-  const text = oneLine(typeof line === "string" ? line : Object.values(line).join(" / "), 160);
-  return plain(text);
+  if (line === null || line === undefined) return "";
+  return plain(oneLine(typeof line === "object" ? Object.values(line).join(" / ") : line, 160));
 };
 
-// The page of the pull request: who, what they say, and the first lines side by side for the reviewer.
+const sorts = (changed) => ({
+  removed: changed.filter((line) => line.after === null),
+  replaced: changed.filter((line) => line.before !== null && line.after !== null),
+  fresh: changed.filter((line) => line.before === null && line.after !== null),
+});
+
+function summary(changed) {
+  const { removed, replaced, fresh } = sorts(changed);
+  return `${fresh.length} new, ${replaced.length} replaced, ${removed.length} removed.`;
+}
+
+// The lines side by side for the reviewer, as many as there is room for. Removed and replaced ones come first, as only they can make a language worse.
+function sections(changed, english, room) {
+  const { removed, replaced, fresh } = sorts(changed);
+  const page = [];
+  const add = (title, lines, columns, cells) => {
+    if (lines.length === 0) return;
+    page.push("", `### ${title}`, "", `| Line | English | ${columns.join(" | ")} |`, `| --- | --- |${" --- |".repeat(columns.length)}`);
+    let shown = 0;
+    for (const line of lines) {
+      const source = Object.hasOwn(english, line.key) ? short(english[line.key]) : "Not in the app";
+      const row = `| ${plain(oneLine(line.key, 80))} | ${source} | ${cells(line).map(short).join(" | ")} |`;
+      if (row.length + 1 > room) break;
+      room -= row.length + 1;
+      page.push(row);
+      shown++;
+    }
+    if (shown < lines.length) page.push("", `And ${lines.length - shown} more in the files.`);
+  };
+  add("Removed", removed, ["Before"], (line) => [line.before]);
+  add("Replaced, look at these closely", replaced, ["Before", "After"], (line) => [line.before, line.after]);
+  add("New", fresh, ["New"], (line) => [line.after]);
+  return page;
+}
+
+// The page of a pull request made from an issue: who, what they say, and the lines.
 function describe(sent, changed, english) {
-  const fresh = changed.filter((line) => line.before === null).length;
-  const rows = changed.slice(0, 60).map((line) => `| ${plain(line.key)} | ${short(english[line.key])} | ${short(line.before)} | ${short(line.after)} |`);
   return [
     `Lines from @${sent.by}. ${sent.issues.map((number) => `Closes #${number}`).join(", ")}`,
-    `${fresh} new, ${changed.length - fresh} changed.`,
+    summary(changed),
     ...(sent.note ? ["", `Note: ${plain(sent.note)}`] : []),
-    "",
-    "| Line | English | Before | After |",
-    "| --- | --- | --- | --- |",
-    ...rows,
-    ...(changed.length > rows.length ? ["", `And ${changed.length - rows.length} more in the files.`] : []),
+    ...sections(changed, english, 58_000),
   ].join("\n");
 }
 
-module.exports = { Refused, readIssue, readSent, layOver, describe };
+module.exports = { Refused, plain, readIssue, readSent, layOver, compare, summary, sections, describe };

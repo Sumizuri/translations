@@ -27,6 +27,8 @@ Values such as `%1$d` are filled in by the app and have to stay in the line.
 
 Sending again while your pull request is open changes the same one.
 
+Every pull request shows its lines in a table next to the English, also one you made by hand.
+
 ## License
 
 The words come from Sumizuri, so this repo has the same license, the [GNU General Public License v3.0](LICENSE).

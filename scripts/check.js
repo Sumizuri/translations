@@ -1,9 +1,13 @@
-// Checks every language file: its shape, its name, and each line against the English. Lines whose English is gone or changed are only counted, as the app may move on before a translation does.
+// Checks every language file: its shape, its name, and each line against the English. Given a commit to compare with, it also makes sure that no language and no line went missing. Lines whose English is gone or changed are only counted, as the app may move on before a translation does.
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { loadEnglish, faultOf, fingerprint, isCode, formatLanguage } = require("./english.js");
 
-const folder = path.join(__dirname, "..", "languages");
+const root = path.join(__dirname, "..");
+const folder = path.join(root, "languages");
+const against = process.argv[2];
+const git = (...words) => execFileSync("git", words, { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString();
 
 (async () => {
   const english = await loadEnglish();
@@ -46,6 +50,22 @@ const folder = path.join(__dirname, "..", "languages");
     if (formatLanguage(whole) !== text.replace(/\r\n/g, "\n")) fault(file, "is not in order, run node scripts/tidy.js");
     const lines = Object.keys(whole.words).length - gone;
     console.log(`${file}: ${lines} of ${total} lines, ${changed} with newer English, ${gone} no longer used`);
+  }
+  for (const at of against ? git("ls-tree", "--name-only", against, "languages/").split("\n").filter((name) => name.endsWith(".json")) : []) {
+    const file = path.basename(at);
+    if (!fs.existsSync(path.join(folder, file))) {
+      fault(file, "was removed");
+      continue;
+    }
+    let words = {};
+    try {
+      words = JSON.parse(fs.readFileSync(path.join(folder, file), "utf8")).words ?? {};
+    } catch {
+      // Said above already.
+    }
+    // A line the app no longer has may go.
+    const lost = Object.keys(JSON.parse(git("show", `${against}:${at}`)).words).filter((key) => key in english && !(key in words));
+    if (lost.length) fault(file, `loses ${lost.length} translated ${lost.length === 1 ? "line" : "lines"}: ${lost.slice(0, 10).join(", ")}`);
   }
   if (faults) process.exitCode = 1;
 })();

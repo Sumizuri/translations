@@ -48,6 +48,15 @@ const openPull = (branch, title, body) => ask("/pulls", { method: "POST", body: 
 const changePull = (number, title, body) => ask(`/pulls/${number}`, { method: "PATCH", body: { title, body } });
 
 const comment = (issue, body) => ask(`/issues/${issue}/comments`, { method: "POST", body: { body } });
+const comments = (issue) => ask(`/issues/${issue}/comments?per_page=100`);
+const changeComment = (id, body) => ask(`/issues/comments/${id}`, { method: "PATCH", body: { body } });
+
+// Where a branch began, and the files it touches since, under their old and new names.
+async function changesOf(base, head) {
+  const all = await ask(`/compare/${base}...${head}`);
+  return { base: all.merge_base_commit.sha, files: all.files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)) };
+}
+
 const startCheck = (branch) => ask("/actions/workflows/check.yml/dispatches", { method: "POST", body: { ref: branch } });
 
-module.exports = { readLanguage, openPulls, putFile, openPull, changePull, comment, startCheck };
+module.exports = { readLanguage, openPulls, putFile, openPull, changePull, comment, comments, changeComment, changesOf, startCheck };
