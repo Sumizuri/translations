@@ -1,0 +1,89 @@
+// What a person sent, checked and laid over the language as it is now.
+const { Forms, faultOf, fingerprint, isCode } = require("../scripts/english.js");
+
+const MostLines = 6000;
+
+class Refused extends Error {}
+
+const oneLine = (text, most) => String(text ?? "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, " ").trim().slice(0, most);
+
+// Text of a stranger that goes into a pull request. It may not call people, link anywhere or change how the page looks.
+const plain = (text) => text.replace(/[\\`*_{}\[\]()<>#+!|~@:]/g, (mark) => `&#${mark.charCodeAt(0)};`);
+
+function readSent(body) {
+  let sent;
+  try {
+    sent = JSON.parse(body);
+  } catch {
+    throw new Refused("this is not a file of lines");
+  }
+  if (!sent || typeof sent !== "object") throw new Refused("this is not a file of lines");
+  if (typeof sent.language !== "string" || !isCode(sent.language) || sent.language === "en") throw new Refused("this language is not known");
+  if (typeof sent.sender !== "string" || !/^[0-9a-f]{32}$/.test(sent.sender)) throw new Refused("the sender is missing");
+  if (!sent.words || typeof sent.words !== "object" || Array.isArray(sent.words)) throw new Refused("there are no lines");
+  const count = Object.keys(sent.words).length;
+  if (count === 0) throw new Refused("there are no lines");
+  if (count > MostLines) throw new Refused("there are too many lines");
+  return {
+    language: sent.language,
+    name: oneLine(sent.name, 40) || sent.language,
+    sender: sent.sender,
+    by: oneLine(sent.by, 40),
+    note: oneLine(sent.note, 500),
+    app: oneLine(sent.app, 30),
+    words: sent.words,
+    from: sent.from && typeof sent.from === "object" ? sent.from : {},
+  };
+}
+
+// A counted line with its forms always in the same order.
+const inOrder = (line) =>
+  typeof line === "string" ? line : Object.fromEntries(Forms.filter((form) => form in line).map((form) => [form, line[form]]));
+
+// Lays the lines over the language. Lines the app no longer has are left out, and a wrong one stops the whole.
+function layOver(now, sent, english) {
+  const next = {
+    language: sent.language,
+    name: now?.name ?? sent.name,
+    words: { ...(now?.words ?? {}) },
+    from: { ...(now?.from ?? {}) },
+  };
+  const changed = [];
+  for (const [key, given] of Object.entries(sent.words)) {
+    if (!Object.hasOwn(english, key)) continue;
+    const wrong = faultOf(english[key], given);
+    if (wrong) throw new Refused(`${key} ${wrong}`);
+    const line = inOrder(given);
+    const mark = /^[0-9a-f]{8}$/.test(sent.from[key]) ? sent.from[key] : fingerprint(english[key]);
+    const before = Object.hasOwn(next.words, key) ? next.words[key] : null;
+    if (JSON.stringify(before) === JSON.stringify(line) && next.from[key] === mark) continue;
+    changed.push({ key, before, after: line });
+    next.words[key] = line;
+    next.from[key] = mark;
+  }
+  return { next, changed };
+}
+
+const short = (line) => {
+  if (line === null) return "";
+  const text = oneLine(typeof line === "string" ? line : Object.values(line).join(" / "), 160);
+  return plain(text);
+};
+
+// The page of the pull request: who, what they say, and the first lines side by side for the reviewer.
+function describe(sent, changed, english) {
+  const fresh = changed.filter((line) => line.before === null).length;
+  const rows = changed.slice(0, 60).map((line) => `| ${plain(line.key)} | ${short(english[line.key])} | ${short(line.before)} | ${short(line.after)} |`);
+  return [
+    `Sent from the app${sent.by ? ` by ${plain(sent.by)}` : ""}${sent.app ? `, version ${plain(sent.app)}` : ""}.`,
+    `${fresh} new, ${changed.length - fresh} changed.`,
+    ...(sent.note ? ["", `Note: ${plain(sent.note)}`] : []),
+    "",
+    "| Line | English | Before | After |",
+    "| --- | --- | --- | --- |",
+    ...rows,
+    ...(changed.length > rows.length ? ["", `And ${changed.length - rows.length} more in the files.`] : []),
+  ].join("\n");
+}
+
+module.exports = { Refused, readSent, layOver, describe };

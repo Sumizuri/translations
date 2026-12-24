@@ -1,0 +1,45 @@
+name: Release
+
+# After every merge the languages are checked, and when one of them changed they go out as a new release, which is where the app fetches them from.
+on:
+  push:
+    branches: [main]
+    paths: [languages/**, scripts/**, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check
+        run: node scripts/check.js
+      - name: Pack
+        run: |
+          gh release download --pattern index.json --output before.json || echo "There is no release yet"
+          node scripts/pack.js before.json
+      - name: Release
+        run: |
+          if [ ! -s notes.md ]; then
+            echo "No language changed, so there is nothing to release"
+            exit 0
+          fi
+          tag="$(date -u +%Y.%m.%d)-$GITHUB_RUN_NUMBER"
+          # It stays a draft until every file is up, so the app never sees half of one.
+          gh release create "$tag" release/*.json --target "$GITHUB_SHA" --title "Languages $tag" --notes-file notes.md --draft
+          gh release edit "$tag" --draft=false --latest

@@ -1,0 +1,11 @@
+{
+  "name": "sumizuri-translations",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "check": "node scripts/check.js",
+    "tidy": "node scripts/tidy.js",
+    "pack": "node scripts/pack.js",
+    "start": "node service/server.js"
+  }
+}
