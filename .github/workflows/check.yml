@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Started for the pull requests made from lines of the app.
+  workflow_dispatch:
 
 permissions:
   contents: read

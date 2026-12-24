@@ -1,5 +1,5 @@
 // What a person sent, checked and laid over the language as it is now.
-const { Forms, faultOf, fingerprint, isCode } = require("../scripts/english.js");
+const { Forms, faultOf, fingerprint, isCode } = require("./english.js");
 
 const MostLines = 6000;
 
@@ -10,16 +10,24 @@ const oneLine = (text, most) => String(text ?? "").replace(/[\u0000-\u001f\u007f
 // Text of a stranger that goes into a pull request. It may not call people, link anywhere or change how the page looks.
 const plain = (text) => text.replace(/[\\`*_{}\[\]()<>#+!|~@:]/g, (mark) => `&#${mark.charCodeAt(0)};`);
 
-function readSent(body) {
+// The two fields of the issue: the lines, as text or as a file dropped there, and a note.
+function readIssue(body) {
+  const [, lines, note = ""] = /### Lines\s*\n([\s\S]*?)(?:\n### Note\s*\n([\s\S]*))?$/.exec((body ?? "").replace(/\r\n/g, "\n")) ?? [];
+  if (!lines) throw new Refused("there are no lines");
+  const file = /https:\/\/github\.com\/user-attachments\/files\/\d+\/[\w.%-]+\.json/.exec(lines)?.[0];
+  const text = lines.slice(lines.indexOf("{"), lines.lastIndexOf("}") + 1);
+  return { file: text ? null : file, text, note: note.trim() === "_No response_" ? "" : oneLine(note, 500) };
+}
+
+function readSent(text) {
   let sent;
   try {
-    sent = JSON.parse(body);
+    sent = JSON.parse(text);
   } catch {
-    throw new Refused("this is not a file of lines");
+    throw new Refused("the text is not whole, or not from the app");
   }
   if (!sent || typeof sent !== "object") throw new Refused("this is not a file of lines");
   if (typeof sent.language !== "string" || !isCode(sent.language) || sent.language === "en") throw new Refused("this language is not known");
-  if (typeof sent.sender !== "string" || !/^[0-9a-f]{32}$/.test(sent.sender)) throw new Refused("the sender is missing");
   if (!sent.words || typeof sent.words !== "object" || Array.isArray(sent.words)) throw new Refused("there are no lines");
   const count = Object.keys(sent.words).length;
   if (count === 0) throw new Refused("there are no lines");
@@ -27,10 +35,6 @@ function readSent(body) {
   return {
     language: sent.language,
     name: oneLine(sent.name, 40) || sent.language,
-    sender: sent.sender,
-    by: oneLine(sent.by, 40),
-    note: oneLine(sent.note, 500),
-    app: oneLine(sent.app, 30),
     words: sent.words,
     from: sent.from && typeof sent.from === "object" ? sent.from : {},
   };
@@ -52,7 +56,7 @@ function layOver(now, sent, english) {
   for (const [key, given] of Object.entries(sent.words)) {
     if (!Object.hasOwn(english, key)) continue;
     const wrong = faultOf(english[key], given);
-    if (wrong) throw new Refused(`${key} ${wrong}`);
+    if (wrong) throw new Refused(`the line ${plain(key)} ${wrong}`);
     const line = inOrder(given);
     const mark = /^[0-9a-f]{8}$/.test(sent.from[key]) ? sent.from[key] : fingerprint(english[key]);
     const before = Object.hasOwn(next.words, key) ? next.words[key] : null;
@@ -75,7 +79,7 @@ function describe(sent, changed, english) {
   const fresh = changed.filter((line) => line.before === null).length;
   const rows = changed.slice(0, 60).map((line) => `| ${plain(line.key)} | ${short(english[line.key])} | ${short(line.before)} | ${short(line.after)} |`);
   return [
-    `Sent from the app${sent.by ? ` by ${plain(sent.by)}` : ""}${sent.app ? `, version ${plain(sent.app)}` : ""}.`,
+    `Lines from @${sent.by}. ${sent.issues.map((number) => `Closes #${number}`).join(", ")}`,
     `${fresh} new, ${changed.length - fresh} changed.`,
     ...(sent.note ? ["", `Note: ${plain(sent.note)}`] : []),
     "",
@@ -86,4 +90,4 @@ function describe(sent, changed, english) {
   ].join("\n");
 }
 
-module.exports = { Refused, readSent, layOver, describe };
+module.exports = { Refused, readIssue, readSent, layOver, describe };

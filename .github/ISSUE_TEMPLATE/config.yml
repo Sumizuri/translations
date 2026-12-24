@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with the app
+    url: https://github.com/Sumizuri/sumizuri/issues/new/choose
+    about: Bugs and ideas for Sumizuri itself go to its own repo.

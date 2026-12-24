@@ -1,0 +1,32 @@
+name: Take lines
+
+# Turns an issue with lines from the app into a pull request, or says in the issue what is wrong with them.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: take-${{ github.event.issue.number }}
+
+jobs:
+  take:
+    if: github.event.issue.state == 'open' && contains(github.event.issue.body, '### Lines')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      # The text of the issue is only read from the file of the event, never put into a command.
+      - run: node scripts/take.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

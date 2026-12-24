@@ -4,7 +4,7 @@ The words of [Sumizuri](https://github.com/Sumizuri/sumizuri) in other languages
 
 ## Translate
 
-The easy way is in the app, from the next version on. Open Settings, Layout, Language, then **Translate the app**. Pick your language, write the lines, try them in the app and press Send. You need no account. Your lines arrive here as a pull request.
+The easy way is in the app, from the next version on. Open Settings, Layout, Language, then **Translate the app**. Pick your language, write the lines, try them in the app and press Send. You need a GitHub account for that. Without one, save your lines as a file and share it on our [Discord](https://discord.gg/JZaqv5VFj7).
 
 You can also edit a file in [`languages`](languages) and open a pull request yourself. Run `node scripts/tidy.js` and `node scripts/check.js` before you do.
 
@@ -18,23 +18,14 @@ Each language is one file, such as `languages/es.json`.
 
 Values such as `%1$d` are filled in by the app and have to stay in the line.
 
-## The service
+## What happens to lines you send
 
-`service` is the small program that takes the lines people send from the app and opens the pull requests. It has no packages to install and stores nothing.
+1. The app opens an [issue](https://github.com/Sumizuri/translations/issues/new?template=lines.yml) here with your lines filled in. When there are too many for a link, it saves a file for you to drop into the issue.
+2. A workflow checks the lines and opens a pull request with them. If something is wrong, it says so in the issue.
+3. Somebody looks at them and accepts them. Nothing reaches the app before that.
+4. The newest languages go out as a release by themselves.
 
-```
-docker build -f service/Dockerfile -t sumizuri-translate .
-docker run -p 8080:8080 -e GITHUB_TOKEN=... sumizuri-translate
-```
-
-| Setting | What it is |
-| --- | --- |
-| `GITHUB_TOKEN` | A fine grained token for this repo only, with read and write for Contents and Pull requests |
-| `REPO` | The repo to open pull requests on, `Sumizuri/translations` if left out |
-| `ADDRESS_HEADER` | The header with the address of the person when a proxy is in front, such as `CF-Connecting-IP` |
-| `SENDS_EACH`, `SENDS_ALL` | How often one address and everybody may send in an hour, 12 and 60 |
-| `MOST_WAITING` | How many pull requests may wait at once, 40 |
-| `PORT` | 8080 if left out |
+Sending again while your pull request is open changes the same one.
 
 ## License
 

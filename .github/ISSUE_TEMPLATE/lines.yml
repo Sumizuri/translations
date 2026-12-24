@@ -1,0 +1,16 @@
+name: Translated lines
+description: Hand in lines from the app. They become a pull request by themselves.
+title: "Lines: "
+body:
+  - type: textarea
+    id: lines
+    attributes:
+      label: Lines
+      description: The app fills this in. If you saved a file instead, drop it here.
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Note
+      description: Anything the reviewer should know. You can leave it empty.
