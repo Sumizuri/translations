@@ -1,8 +1,8 @@
 // Takes the lines of an issue, lays them over the language as it is now, and opens a pull request with them.
 const fs = require("fs");
-const { loadEnglish, formatLanguage } = require("./english.js");
+const { loadEnglish, formatLanguage, faultOf } = require("./english.js");
 const github = require("./github.js");
-const { Refused, readIssue, readSent, layOver, describe } = require("./lines.js");
+const { Refused, readIssue, readSent, layOver, compare, describe } = require("./lines.js");
 
 const LargestFile = 3 * 1024 * 1024;
 
@@ -15,6 +15,16 @@ async function fetchFile(url) {
   return text;
 }
 
+// The lines of a pull request that still waits. They stay in it when the same person sends more.
+async function linesOf(pull, language, english) {
+  const { base } = await github.changesOf("main", pull.head.sha);
+  const [before, after] = await Promise.all([github.readLanguage(language, base), github.readLanguage(language, pull.head.sha)]);
+  const changed = compare(before?.words ?? {}, after?.words ?? {})
+    .filter((line) => line.after !== null && Object.hasOwn(english, line.key) && !faultOf(english[line.key], line.after));
+  const pick = (value) => Object.fromEntries(changed.map((line) => [line.key, value(line)]));
+  return { words: pick((line) => line.after), from: pick((line) => after.from?.[line.key]) };
+}
+
 async function take(issue) {
   const given = readIssue(issue.body);
   const sent = readSent(given.file ? await fetchFile(given.file) : given.text);
@@ -22,6 +32,11 @@ async function take(issue) {
   // One branch for each person and language, so sending again changes the same pull request.
   const branch = `lines/${sent.language}-${issue.user.id}`;
   const mine = (await github.openPulls()).find((pull) => pull.head.ref === branch);
+  if (mine) {
+    const waiting = await linesOf(mine, sent.language, english);
+    sent.words = { ...waiting.words, ...sent.words };
+    sent.from = { ...waiting.from, ...sent.from };
+  }
   const { next, changed } = layOver(await github.readLanguage(sent.language), sent, english);
   if (changed.length === 0) throw new Refused("there is nothing new in them");
   const name = sent.name.replace(/[^\p{L}\p{M}\p{N} ()'-]/gu, "");
