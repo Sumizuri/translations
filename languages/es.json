@@ -425,7 +425,7 @@
     "calendar_came_out": "Capítulo nuevo",
     "calendar_expected": "Esperado",
     "calendar_nothing": "Nada este día.",
-    "cancel": "Cancelar",
+    "cancel": "Banana (prueba)",
     "challenge_open": "Abrir el sitio y pasar la verificación",
     "chapter_action_bookmark": "Marcador",
     "chapter_action_select": "Seleccionar",
@@ -1379,7 +1379,6 @@
     "library_show_all": "Mostrar todo",
     "library_show_them": "Mostrarlos",
     "library_sort": "Ordenar",
-    "library_title": "Biblioteca",
     "library_unreachable": {
       "one": "%1$d título no se puede actualizar ni leer porque su fuente falta o está desactivada.",
       "many": "%1$d títulos no se pueden actualizar ni leer porque su fuente falta o está desactivada.",
