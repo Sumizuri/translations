@@ -6,7 +6,7 @@ body:
     id: lines
     attributes:
       label: Lines
-      description: The app fills this in. If you saved a file instead, drop it here.
+      description: The app fills this in, or tells you to paste your lines here. A file you saved can be dropped here too.
     validations:
       required: true
   - type: textarea

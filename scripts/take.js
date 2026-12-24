@@ -2,7 +2,7 @@
 const fs = require("fs");
 const { loadEnglish, formatLanguage, faultOf } = require("./english.js");
 const github = require("./github.js");
-const { Refused, readIssue, readSent, layOver, compare, describe } = require("./lines.js");
+const { Refused, readIssue, readSent, layOver, describe } = require("./lines.js");
 
 const LargestFile = 3 * 1024 * 1024;
 
@@ -19,10 +19,12 @@ async function fetchFile(url) {
 async function linesOf(pull, language, english) {
   const { base } = await github.changesOf("main", pull.head.sha);
   const [before, after] = await Promise.all([github.readLanguage(language, base), github.readLanguage(language, pull.head.sha)]);
-  const changed = compare(before?.words ?? {}, after?.words ?? {})
-    .filter((line) => line.after !== null && Object.hasOwn(english, line.key) && !faultOf(english[line.key], line.after));
-  const pick = (value) => Object.fromEntries(changed.map((line) => [line.key, value(line)]));
-  return { words: pick((line) => line.after), from: pick((line) => after.from?.[line.key]) };
+  // A line may only say that its words still fit a newer English, and then just its mark differs.
+  const keys = Object.keys(after?.words ?? {}).filter((key) =>
+    (JSON.stringify(before?.words?.[key]) !== JSON.stringify(after.words[key]) || before?.from?.[key] !== after.from?.[key])
+    && Object.hasOwn(english, key) && !faultOf(english[key], after.words[key]));
+  const pick = (part) => Object.fromEntries(keys.map((key) => [key, part?.[key]]));
+  return { words: pick(after?.words), from: pick(after?.from) };
 }
 
 async function take(issue) {

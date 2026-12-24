@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# What one person sends goes into the same pull request, so it is taken one after the other and nothing is skipped.
 concurrency:
-  group: take-${{ github.event.issue.number }}
+  group: take-${{ github.event.issue.user.id }}
+  queue: max
 
 jobs:
   take:

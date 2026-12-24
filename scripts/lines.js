@@ -1,7 +1,9 @@
 // What a person sent, checked and laid over the language as it is now.
+const { inflateSync } = require("node:zlib");
 const { Forms, faultOf, fingerprint, isCode } = require("./english.js");
 
 const MostLines = 6000;
+const LargestText = 3 * 1024 * 1024;
 
 class Refused extends Error {}
 
@@ -10,12 +12,23 @@ const oneLine = (text, most) => String(text ?? "").replace(/[\u0000-\u001f\u007f
 // Text of a stranger that goes into a pull request. It may not call people, link anywhere or change how the page looks.
 const plain = (text) => text.replace(/[\\`*_{}\[\]()<>#+!|~@:]/g, (mark) => `&#${mark.charCodeAt(0)};`);
 
-// The two fields of the issue: the lines, as text or as a file dropped there, and a note.
+// The app packs lines so that more of them fit. A person may paste only one part of them into an issue.
+function unpack(packed) {
+  if (packed.length > 1) throw new Refused("there is more than one part in it, and every part needs an issue of its own");
+  try {
+    return inflateSync(Buffer.from(packed[0].slice(4), "base64url"), { maxOutputLength: LargestText }).toString("utf8");
+  } catch {
+    throw new Refused("the text is not whole. Copy it again in the app");
+  }
+}
+
+// The two fields of the issue: the lines, as text, packed or as a file dropped there, and a note.
 function readIssue(body) {
   const [, lines, note = ""] = /### Lines\s*\n([\s\S]*?)(?:\n### Note\s*\n([\s\S]*))?$/.exec((body ?? "").replace(/\r\n/g, "\n")) ?? [];
   if (!lines) throw new Refused("there are no lines");
   const file = /https:\/\/github\.com\/user-attachments\/files\/\d+\/[\w.%-]+\.json/.exec(lines)?.[0];
-  const text = lines.slice(lines.indexOf("{"), lines.lastIndexOf("}") + 1);
+  const packed = lines.match(/SZ1\.[\w-]+/g);
+  const text = packed ? unpack(packed) : lines.slice(lines.indexOf("{"), lines.lastIndexOf("}") + 1);
   return { file: text ? null : file, text, note: note.trim() === "_No response_" ? "" : oneLine(note, 500) };
 }
 

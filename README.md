@@ -22,7 +22,7 @@ Values such as `%1$d` are filled in by the app and have to stay in the line.
 
 ## What happens to lines you send
 
-1. The app opens an [issue](https://github.com/Sumizuri/translations/issues/new?template=lines.yml) here with your lines filled in. When there are too many for a link, it saves a file for you to drop into the issue.
+1. The app opens an [issue](https://github.com/Sumizuri/translations/issues/new?template=lines.yml) here with your lines filled in. When there are too many for a link, it copies them for you to paste, in parts if it has to. A saved file can be dropped into the issue too.
 2. A workflow checks the lines and opens a pull request with them. If something is wrong, it says so in the issue.
 3. Somebody looks at them and accepts them. Nothing reaches the app before that.
 4. The newest languages go out as a release by themselves.
