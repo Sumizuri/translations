@@ -4,7 +4,7 @@ The words of [Sumizuri](https://github.com/Sumizuri/sumizuri) in other languages
 
 ## Translate
 
-The easy way is in the app, from the next version on. Open Settings, Layout, Language, then **Translate the app**. Pick your language, write the lines, try them in the app and press Send. You need a GitHub account for that. Without one, save your lines as a file and share it on our [Discord](https://discord.gg/JZaqv5VFj7).
+The easy way is in the app, from version 0.6.0 on. Open Settings, Layout, Language, then **Translate the app**. Pick your language, write the lines, try them in the app and press Send. You need a GitHub account for that. Without one, save your lines as a file and share it on our [Discord](https://discord.gg/JZaqv5VFj7).
 
 To work in another program, export the missing lines from the menu of that page. Write over the English in `words`, keep the names on the left as they are, and import the file again. Lines you leave in English are not taken as translations.
 
